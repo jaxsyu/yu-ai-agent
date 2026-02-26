@@ -8,7 +8,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 // 取消注释即可在 SpringBoot 项目启动时执行
-/**
+
 @Component
 public class SpringAiAiInvoke implements CommandLineRunner {
 
@@ -23,4 +23,3 @@ public class SpringAiAiInvoke implements CommandLineRunner {
         System.out.println(output.getText());
     }
 }
-*/
