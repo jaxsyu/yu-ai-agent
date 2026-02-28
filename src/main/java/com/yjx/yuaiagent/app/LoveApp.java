@@ -3,13 +3,17 @@ package com.yjx.yuaiagent.app;
 import com.yjx.yuaiagent.advisor.MyLoggerAdvisor;
 import com.yjx.yuaiagent.advisor.ReReadingAdvisor;
 import com.yjx.yuaiagent.chatmemory.FileBasedChatMemory;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+import org.springframework.ai.chat.client.advisor.QuestionAnswerAdvisor;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.InMemoryChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -45,7 +49,12 @@ public class LoveApp {
                 .build();
     }
 
-
+    /**
+     * 多轮对话
+     * @param message
+     * @param chatId
+     * @return
+     */
     public String doChat(String message, String chatId){
         ChatResponse response = chatClient
                 .prompt()
@@ -80,6 +89,45 @@ public class LoveApp {
         log.info("loveReport: {}", loveReport);
         return loveReport;
     }
+
+    //AI知识库问答功能
+
+    @Resource
+    private VectorStore loveAppVectorStore;
+
+    @Resource
+    private Advisor loveAppRagCloudAdvisor;
+
+    @Resource
+    private VectorStore pgVectorVectorStore;
+
+    /**
+     * 和RAG 知识库对话
+     * @param message
+     * @param chatId
+     * @return
+     */
+    public String doChatWithRag(String message, String chatId){
+        ChatResponse chatResponse = chatClient
+                .prompt()
+                .user(message)
+                .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
+                        .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                //开启日志拦截器，便于效果
+                .advisors(new MyLoggerAdvisor())
+                //应用RAG知识库进行问答（基于内存的SimpleVectorStore向量存储）
+                .advisors(new QuestionAnswerAdvisor(loveAppVectorStore))
+                //应用RAG检索增强服务（云知识库）
+                //.advisors(loveAppRagCloudAdvisor)
+                //应用RAG增强查询服务（基于PgVector向量存储）
+                //.advisors(new QuestionAnswerAdvisor(pgVectorVectorStore))
+                .call()
+                .chatResponse();
+        String content = chatResponse.getResult().getOutput().getText();
+        log.info("content: {}", content);
+        return content;
+    }
+
 }
 
 
