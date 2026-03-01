@@ -3,6 +3,8 @@ package com.yjx.yuaiagent.app;
 import com.yjx.yuaiagent.advisor.MyLoggerAdvisor;
 import com.yjx.yuaiagent.advisor.ReReadingAdvisor;
 import com.yjx.yuaiagent.chatmemory.FileBasedChatMemory;
+import com.yjx.yuaiagent.rag.LoveAppRagCustomAdvisorFactory;
+import com.yjx.yuaiagent.rag.QueryRewriter;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
@@ -101,6 +103,9 @@ public class LoveApp {
     @Resource
     private VectorStore pgVectorVectorStore;
 
+    @Resource
+    private QueryRewriter queryRewriter;
+
     /**
      * 和RAG 知识库对话
      * @param message
@@ -108,9 +113,11 @@ public class LoveApp {
      * @return
      */
     public String doChatWithRag(String message, String chatId){
+        //进行查询重写
+        String rewrittenMessage = queryRewriter.doQueryRewrite(message);
         ChatResponse chatResponse = chatClient
                 .prompt()
-                .user(message)
+                .user(rewrittenMessage)
                 .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
                 //开启日志拦截器，便于效果
@@ -121,6 +128,11 @@ public class LoveApp {
                 //.advisors(loveAppRagCloudAdvisor)
                 //应用RAG增强查询服务（基于PgVector向量存储）
                 //.advisors(new QuestionAnswerAdvisor(pgVectorVectorStore))
+                //应用自定义的 RAG 检索增强顾问服务（文档查询器 + 上下文查询增强器）
+//                .advisors(
+//                        LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
+//                                loveAppVectorStore, "单身")
+//                )
                 .call()
                 .chatResponse();
         String content = chatResponse.getResult().getOutput().getText();
